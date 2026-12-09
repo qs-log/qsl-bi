@@ -552,7 +552,7 @@ mobileMode.addEventListener('click',()=>switchMode(mode==='walk'?'aerial':'walk'
 
 // Feed de atividades independente do snapshot de estoque e da renderização 3D.
 const activityList=document.getElementById('activityList'),activityStatus=document.getElementById('activityStatus'),activityTitle=document.getElementById('activityTitle');
-const activityLabels={ENTRY:['↓','Entrada de pallet'],EXIT:['↑','Expedição de pallet'],UNLOAD:['↔','Movimentação concluída'],EDITED_UNLOAD:['✎','Correção de movimentação'],FOUND:['✓','Pallet encontrado no inventário'],LOST:['!','Pallet não encontrado no inventário'],EDIT_PRODUCT:['✎','Edição de produto']};
+const activityLabels={ENTRY:['↓','Entrada de pallet'],EXIT:['↑','Expedição de pallet'],UNLOAD:['↔','Movimentação concluída'],EDITED_UNLOAD:['✎','Correção de movimentação'],FOUND:['✓','Pallet encontrado no inventário'],LOST:['!','Pallet não encontrado no inventário'],MISSING:['!','Pallet não encontrado no inventário'],FOUND_MISPLACED:['!','Pallet encontrado em posição incorreta'],EDIT_PRODUCT:['✎','Edição de produto']};
 let activityGeneration=0,activityController=null,activityTimer=null;
 function renderActivities(events){
   activityList.replaceChildren();
@@ -584,7 +584,7 @@ async function refreshActivities(reset=false){
   if(reset){activityList.replaceChildren();activityStatus.textContent='Consultando atividades…';activityStatus.dataset.error='false';}
   const addresses=selectedStreet?[...streetByAddress].filter(([,street])=>street===selectedStreet).map(([address])=>address):[];
   const path='/api/atividades'+(selectedStreet?'?'+new URLSearchParams({enderecos:addresses.join(',')}).toString():'');
-  const timeout=setTimeout(()=>controller.abort(),20000);
+  const timeout=setTimeout(()=>controller.abort(),60000);
   try{
     if(selectedStreet&&!addresses.length){renderActivities([]);activityStatus.textContent='Nenhum endereço cadastrado nesta rua.';return;}
     const response=await fetch(window.apiURL(path),{cache:'no-store',signal:controller.signal});
@@ -592,7 +592,7 @@ async function refreshActivities(reset=false){
     const result=await response.json();if(generation!==activityGeneration)return;
     if(!Array.isArray(result.events))throw new Error('Resposta inválida');
     renderActivities(result.events);activityStatus.dataset.error='false';activityStatus.textContent='Atualizado: '+result.snapshot+' · a cada 30 s';
-  }catch(error){if(generation!==activityGeneration)return;activityStatus.dataset.error='true';activityStatus.textContent='Não foi possível atualizar as atividades. '+(activityList.children.length?'Exibindo a última consulta. ':'')+'Nova tentativa em 30 s.';}
+  }catch(error){if(generation!==activityGeneration)return;console.error('Falha ao consultar atividades:',error);activityStatus.dataset.error='true';const reason=error.name==='AbortError'?'Tempo de consulta excedido':/^HTTP \d+$/.test(error.message)?error.message:error.message==='Resposta inválida'?'Resposta inválida da API':'Falha de comunicação';activityStatus.textContent='Não foi possível atualizar as atividades ('+reason+'). '+(activityList.children.length?'Exibindo a última consulta. ':'')+'Nova tentativa em 30 s.';}
   finally{clearTimeout(timeout);if(generation===activityGeneration)activityTimer=setTimeout(()=>refreshActivities(),30000);}
 }
 streetSelect.addEventListener('change',()=>refreshActivities(true));
